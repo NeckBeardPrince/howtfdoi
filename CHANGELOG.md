@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
+Security hardening, live streaming, piped context, 1Password API keys, a config file generator, and newer default models.
+
+### Security
+
+- **`-x` commands no longer see your API keys**: Commands run with `-x` previously inherited `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, so an AI-suggested command could read or send them. Both are now removed from the command's environment, in one-shot and interactive mode.
+- **Terminal escape sanitization**: Model output is stripped of terminal control characters (escape sequences, carriage returns, C1 controls, bidirectional overrides) before it is displayed, copied, or executed. A response can no longer hide part of a command at the confirmation prompt or write to the clipboard through OSC 52.
+- **`-x` confirmation reads the terminal**: The y/N answer is read from `/dev/tty` instead of stdin, so `echo y | howtfdoi -x ...` or a script cannot approve a command. `-x` refuses to run when no terminal is available, and also refuses multi-line commands or commands containing control characters.
+- **Config file safety**: A config file that fails to parse is now a fatal error instead of being silently ignored. Previously, first-run setup would then overwrite it. First-run setup also merges into the existing config instead of replacing it, so other providers' keys and settings survive. The config is written atomically with `0600` permissions even when the old file was more permissive, and `howtfdoi` warns when other users can read it.
+- **More dangerous-command patterns**: `rm -rf ~/`, `rm -r -f /`, `rm --recursive`, `$HOME` targets, `diskutil eraseDisk`, `shred`, `wipefs`, writes to NVMe and macOS disk devices, `find / -delete`, piping into `python`/`perl`/`ruby`/`node`, `chown -R ... /`, and `git push --force`.
+
+### Added
+
+- **Live streaming**: Answers print line by line as they arrive when stdout is a terminal.
+- **Piped context**: `git status | howtfdoi undo my last commit` sends up to 32 KB of stdin to the model as context.
+- **1Password API keys**: An API key in the config file or environment can be a 1Password secret reference (`op://vault/item/field`). howtfdoi resolves only the active provider's key with `op read`, passing the reference as one argument with no shell, and never lets `op` read piped stdin.
+- **Config file skeleton**: `howtfdoi config init` writes a config file listing every option, commented out with its default. After an upgrade, `howtfdoi config update` appends options added since your file was written, without touching existing values or comments. `howtfdoi config example` prints the full file, and `howtfdoi config path` prints its location. The same content ships as `howtfdoi.example.yaml` in the repository and release archives.
+- **Configurable hosted models**: `HOWTFDOI_ANTHROPIC_MODEL` / `anthropic_model` and `HOWTFDOI_OPENAI_MODEL` / `openai_model`.
+- **OpenAI reasoning effort**: `HOWTFDOI_OPENAI_REASONING_EFFORT` / `openai_reasoning_effort`. It defaults to `none` for the default model and is left out for other models unless set, because non-reasoning models reject it.
+- **History controls**: `HOWTFDOI_NO_HISTORY=1` or `disable_history: true` turns history off. The history file rotates to `history.log.1` at 1 MB.
+- **In-TUI execution**: `-x` in interactive mode asks for confirmation inside the TUI, runs the command, and returns to the session instead of exiting.
+- **Ctrl+C cancels a one-shot query cleanly** (exit code 130).
+- **CI**: `golangci-lint`, `govulncheck`, and a `go mod tidy -diff` check now run on every push and pull request. Releases get a build provenance attestation for `checksums.txt`.
+
+### Fixed
+
+- A `# comment` line in a normal answer no longer switches the response into examples mode, which silently disabled `-c` and `-x`. The response kind now follows the `-e` flag.
+- Clipboard failures are reported (with an install hint on Linux) instead of being ignored. `-c` and `-x` explain why they did nothing for `-e` output.
+- `claude` is accepted as a provider alias in the config file, and an unknown provider in the config file now prints a warning.
+- Help text lists Ollama and all environment variables, and describes `-x` correctly. Shell completions include the `completion` subcommand.
+- Examples mode now tells the model which platform you're on.
+
+### Changed
+
+- **Default models**: Anthropic now uses `claude-haiku-5-5` (was `claude-haiku-4-5`), and OpenAI uses `gpt-6-luna` (was `gpt-4o-mini`), which OpenAI recommends for cost-sensitive, high-volume work. Requests to hosted OpenAI now send `max_completion_tokens` instead of the deprecated `max_tokens`, which reasoning models reject. LM Studio and Ollama still get `max_tokens`.
+- Provider resolution, the LM Studio and Ollama providers, and the two examples renderers were each merged into a single implementation.
+- `fieldalignment` is disabled in golangci-lint, and `unparam` is skipped in test files.
+- Removed stale entries from `go.sum`.
+
 ## [1.0.20] - 2026-10-21
 
 Migrates to `anthropic-sdk-go` v2 and replaces an unmaintained YAML dependency ([PR #168][pr168]).
@@ -370,6 +410,8 @@ Fixes from the v1.0.15 Copilot review ([PR #70][pr70]).
 - Confirmation prompts before command execution
 - API key validation on startup
 
+[Unreleased]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.20...v1.1.0
 [1.0.20]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.19...v1.0.20
 [1.0.19]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.18...v1.0.19
 [1.0.18]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.17...v1.0.18

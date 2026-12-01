@@ -27,6 +27,11 @@ go install
 ./howtfdoi -x list files          # Execute with confirmation
 ./howtfdoi -v find large files    # Verbose mode (shows data dir, config file, history saves)
 
+# Config file skeleton
+./howtfdoi config example          # print every option with its default
+XDG_CONFIG_HOME=/tmp/testconfig ./howtfdoi config init
+XDG_CONFIG_HOME=/tmp/testconfig ./howtfdoi config update
+
 # Test version and help
 ./howtfdoi --version              # Show version info
 ./howtfdoi --help                 # Show usage, flags, and examples
@@ -86,11 +91,16 @@ The entire application is in `main.go` - this is intentional for simplicity and 
 - Verbose mode flag controls logging verbosity
 - Both config and state directories auto-created on first run
 
-**Config File** (`FileConfig`, `loadConfigFile`, `saveConfigFile`)
+**Config File** (`FileConfig`, `readConfigFile`, `loadConfigFile`, `saveConfigFile`)
 
 - `FileConfig` struct with YAML tags for serialization
-- `loadConfigFile()`: Reads and parses YAML config, returns zero-value if missing
-- `saveConfigFile()`: Writes config with warning header, creates `.gitignore` alongside to prevent accidental commits
+- `readConfigFile()`: Reads and parses YAML config; a missing file is a zero value, a parse error is returned. `setupConfig` treats a parse error as fatal so first-run setup never overwrites a broken file
+- `loadConfigFile()`: Lenient wrapper that warns and returns a zero value on error
+- `configPermissionWarning()`: Warns when the config file is readable by other users
+- `saveConfigFile()`: Writes config through `writeConfigAtomic()` (0600 temp file + rename, follows symlinks) with warning header, and `ensureConfigGitignore()` creates `.gitignore` alongside to prevent accidental commits
+- `configSections()`: Single source of truth for every config option (key, default, comment). Drives `howtfdoi config example|init|update|path` (`runConfigCommand`) and `howtfdoi.example.yaml`. **When adding a `FileConfig` field, add it here too**, then run `make example-config`. `TestConfigSectionsCoverFileConfig` and `TestExampleConfigFileUpToDate` fail until both are done
+- `readOnePasswordSecret()`: Resolves an `op://` API key with `op read --no-newline` (no shell, 2-minute timeout, stdin attached only when it is a terminal). Called once in `setupConfig` after first-run setup, for the active provider only. `opCommand` is a variable so tests use a fake `op` script
+- `updateConfigFile()`: Appends options missing from an existing file (set or commented out) as commented lines; existing bytes are kept as is, and a file that fails to parse is left untouched
 - Config file written with `0600` permissions, config directory with `0700`
 
 **First-Run Setup** (`runFirstTimeSetup`)
@@ -101,19 +111,18 @@ The entire application is in `main.go` - this is intentional for simplicity and 
 - For LM Studio, prompts for base URL and model name with sensible defaults
 - Saves configuration via `saveConfigFile()`
 
-**Provider Abstraction** (`Provider`, `AnthropicProvider`, `OpenAIProvider`, `LMStudioProvider`)
+**Provider Abstraction** (`Provider`, `StreamingProvider`, `AnthropicProvider`, `OpenAIProvider`, `newProvider`)
 
 - Interface-based design allows switching between AI providers
 - `AnthropicProvider`: Uses Anthropic SDK streaming with prompt caching enabled
-- `OpenAIProvider`: Uses OpenAI SDK streaming for real-time responses
-- `LMStudioProvider`: Embeds `OpenAIProvider` with custom base URL for local LM Studio server
+- `OpenAIProvider`: Uses OpenAI SDK streaming; `NewOpenAICompatibleProvider` points it at LM Studio or Ollama
 - All providers implement the same `Query` interface for consistency
 
 **Query Execution** (`runQuery`)
 
 - Creates appropriate provider based on config
 - Platform info passed in query for OS-specific answers
-- Streaming responses for speed
+- `runQueryStreaming()`: when stdout is a terminal, text is passed chunk by chunk to `streamPrinter`, which renders complete lines through the same `lineRenderer` used for non-streamed output
 
 **Response Display** (`displayResponse`)
 
@@ -135,12 +144,14 @@ The entire application is in `main.go` - this is intentional for simplicity and 
 **Safety Features**
 
 - `isDangerous()`: **Pre-compiled** regex patterns for risky commands (rm -rf, dd, etc.) - eliminates repeated compilation overhead
-- `executeCommand()`: Always asks for confirmation before running
+- `sanitizeTerminalText()`: Strips C0/C1 controls, ESC, CR, DEL, and bidi overrides from every response (applied in `parseResponseForMode` and per streamed line)
+- `validateCommandForExecution()`: Refuses empty, multi-line, or control-character commands
+- `executeCommand()`: Reads the y/N confirmation from `/dev/tty` (`openTerminal`), never stdin, and refuses when no terminal exists
 - Dangerous patterns defined at startup for performance
 
 **Interactive Mode** (`runInteractiveMode`)
 
-- Uses `github.com/chzyer/readline` for REPL
+- Bubbletea v2 TUI (`tuiModel`); `-x` enters `tuiStateConfirm`, then runs the command with `tea.Exec` (`pausingExec`) and returns to the TUI
 - Supports inline flags within queries (`-c`, `-x`, `-e`)
 - Exit with "exit" or "quit"
 
@@ -159,9 +170,10 @@ Both prompts include platform info and are optimized for brevity. When using Ant
 - `github.com/sashabaranov/go-openai` - OpenAI/ChatGPT API client (also used for LM Studio)
 - `github.com/fatih/color` - Terminal colors
 - `github.com/atotto/clipboard` - Cross-platform clipboard
-- `github.com/chzyer/readline` - Interactive REPL
+- `charm.land/bubbletea/v2`, `charm.land/bubbles/v2`, `charm.land/lipgloss/v2` - Interactive TUI
 - `github.com/mattn/go-isatty` - Terminal detection for first-run setup
-- `gopkg.in/yaml.v3` - YAML config file parsing
+- `go.yaml.in/yaml/v4` - YAML config file parsing
+- `golang.org/x/term` - Hidden API key input
 
 ## Environment Requirements
 

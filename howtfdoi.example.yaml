@@ -1,0 +1,55 @@
+# WARNING: This file contains API keys. Do NOT commit this file to git.
+# Add this file to your .gitignore if it is inside a repository.
+#
+# howtfdoi config file. Every option is commented out, so built-in defaults apply.
+# Uncomment a line to override it. Environment variables override this file.
+# Add options from newer releases with: howtfdoi config update
+
+# --- Provider ---
+# AI provider: anthropic (alias: claude), openai (alias: chatgpt), lmstudio, or ollama.
+# When unset, howtfdoi uses whichever API key it finds. Env: HOWTFDOI_AI_PROVIDER
+# provider: anthropic
+
+# --- Anthropic (Claude) ---
+# Get a key at https://console.anthropic.com/settings/keys. Env: ANTHROPIC_API_KEY
+# Or a 1Password secret reference, read with the op CLI on each run,
+# for example op://Private/Anthropic/credential
+# anthropic_api_key: sk-ant-...
+
+# Env: HOWTFDOI_ANTHROPIC_MODEL
+# anthropic_model: claude-haiku-5-5
+
+# --- OpenAI (ChatGPT) ---
+# Get a key at https://platform.openai.com/api-keys. Env: OPENAI_API_KEY
+# Or a 1Password secret reference, read with the op CLI on each run,
+# for example op://Private/OpenAI/credential
+# openai_api_key: sk-...
+
+# Env: HOWTFDOI_OPENAI_MODEL
+# openai_model: gpt-6-luna
+
+# Reasoning effort for OpenAI reasoning models: none, low, medium, high, xhigh, max.
+# Default: none for gpt-6-luna, not sent for other models. Env: HOWTFDOI_OPENAI_REASONING_EFFORT
+# openai_reasoning_effort: none
+
+# --- LM Studio (local) ---
+# Env: LMSTUDIO_BASE_URL
+# lmstudio_base_url: http://localhost:1234/v1
+
+# Env: LMSTUDIO_MODEL
+# lmstudio_model: local-model
+
+# --- Ollama (local) ---
+# Env: OLLAMA_BASE_URL
+# ollama_base_url: http://localhost:11434/v1
+
+# Env: OLLAMA_MODEL
+# ollama_model: llama3.2
+
+# --- General ---
+# Request timeout as a Go duration (30s, 2m). A negative value disables it.
+# Env: HOWTFDOI_REQUEST_TIMEOUT
+# request_timeout: 60s
+
+# Stop saving queries and answers to the history file. Env: HOWTFDOI_NO_HISTORY=1
+# disable_history: false

@@ -580,13 +580,13 @@ func BenchmarkProviderComparison(b *testing.B) {
 	// In a real benchmark, you'd use a test server or record/replay
 
 	providers := map[string]*mockProvider{
-		"anthropic": &mockProvider{
+		"anthropic": {
 			responses: []string{"ls -la\nList all files including hidden"},
 		},
-		"openai": &mockProvider{
+		"openai": {
 			responses: []string{"ls -la\nList all files including hidden"},
 		},
-		"lmstudio": &mockProvider{
+		"lmstudio": {
 			responses: []string{"ls -la\nList all files including hidden"},
 		},
 	}
