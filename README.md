@@ -1,3 +1,5 @@
+[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/NeckBeardPrince/howtfdoi)
+
 # howtfdoi
 
 [![CI](https://github.com/NeckBeardPrince/howtfdoi/actions/workflows/ci.yml/badge.svg)](https://github.com/NeckBeardPrince/howtfdoi/actions/workflows/ci.yml)
