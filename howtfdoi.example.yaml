@@ -12,6 +12,8 @@
 
 # --- Anthropic (Claude) ---
 # Get a key at https://console.anthropic.com/settings/keys. Env: ANTHROPIC_API_KEY
+# Or a 1Password secret reference, read with the op CLI on each run,
+# for example op://Private/Anthropic/credential
 # anthropic_api_key: sk-ant-...
 
 # Env: HOWTFDOI_ANTHROPIC_MODEL
@@ -19,6 +21,8 @@
 
 # --- OpenAI (ChatGPT) ---
 # Get a key at https://platform.openai.com/api-keys. Env: OPENAI_API_KEY
+# Or a 1Password secret reference, read with the op CLI on each run,
+# for example op://Private/OpenAI/credential
 # openai_api_key: sk-...
 
 # Env: HOWTFDOI_OPENAI_MODEL

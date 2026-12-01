@@ -173,6 +173,17 @@ openai_api_key: sk-...
 # disable_history: true
 ```
 
+#### Keep API keys in 1Password
+
+Any API key, in the config file or an environment variable, can be a [1Password secret reference](https://www.1password.dev/cli/secret-reference-syntax) instead of the key itself:
+
+```yaml
+provider: anthropic
+anthropic_api_key: op://Private/Anthropic/credential
+```
+
+howtfdoi runs `op read` for the active provider's key on each run, so the key never touches disk. Install the CLI with `brew install 1password-cli` and turn on the 1Password app integration (Settings > Developer) to approve with Touch ID. First-run setup also accepts a reference.
+
 #### Generate a config file with every option
 
 ```bash

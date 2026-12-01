@@ -99,6 +99,7 @@ The entire application is in `main.go` - this is intentional for simplicity and 
 - `configPermissionWarning()`: Warns when the config file is readable by other users
 - `saveConfigFile()`: Writes config through `writeConfigAtomic()` (0600 temp file + rename, follows symlinks) with warning header, and `ensureConfigGitignore()` creates `.gitignore` alongside to prevent accidental commits
 - `configSections()`: Single source of truth for every config option (key, default, comment). Drives `howtfdoi config example|init|update|path` (`runConfigCommand`) and `howtfdoi.example.yaml`. **When adding a `FileConfig` field, add it here too**, then run `make example-config`. `TestConfigSectionsCoverFileConfig` and `TestExampleConfigFileUpToDate` fail until both are done
+- `readOnePasswordSecret()`: Resolves an `op://` API key with `op read --no-newline` (no shell, 2-minute timeout, stdin attached only when it is a terminal). Called once in `setupConfig` after first-run setup, for the active provider only. `opCommand` is a variable so tests use a fake `op` script
 - `updateConfigFile()`: Appends options missing from an existing file (set or commented out) as commented lines; existing bytes are kept as is, and a file that fails to parse is left untouched
 - Config file written with `0600` permissions, config directory with `0700`
 
