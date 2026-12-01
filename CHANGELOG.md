@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Live streaming**: Answers print line by line as they arrive when stdout is a terminal.
 - **Piped context**: `git status | howtfdoi undo my last commit` sends up to 32 KB of stdin to the model as context.
 - **Configurable hosted models**: `HOWTFDOI_ANTHROPIC_MODEL` / `anthropic_model` and `HOWTFDOI_OPENAI_MODEL` / `openai_model`.
+- **OpenAI reasoning effort**: `HOWTFDOI_OPENAI_REASONING_EFFORT` / `openai_reasoning_effort`. It defaults to `none` for the default model and is left out for other models unless set, because non-reasoning models reject it.
 - **History controls**: `HOWTFDOI_NO_HISTORY=1` or `disable_history: true` turns history off. The history file rotates to `history.log.1` at 1 MB.
 - **In-TUI execution**: `-x` in interactive mode asks for confirmation inside the TUI, runs the command, and returns to the session instead of exiting.
 - **Ctrl+C cancels a one-shot query cleanly** (exit code 130).
@@ -34,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Default models**: Anthropic now uses `claude-haiku-5-5` (was `claude-haiku-4-5`), and OpenAI uses `gpt-6-luna` (was `gpt-4o-mini`), which OpenAI recommends for cost-sensitive, high-volume work. Requests to hosted OpenAI now send `max_completion_tokens` instead of the deprecated `max_tokens`, which reasoning models reject. LM Studio and Ollama still get `max_tokens`.
 - Provider resolution, the LM Studio and Ollama providers, and the two examples renderers were each merged into a single implementation.
 - `fieldalignment` is disabled in golangci-lint, and `unparam` is skipped in test files.
 - Removed stale entries from `go.sum`.

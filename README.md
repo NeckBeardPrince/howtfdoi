@@ -166,8 +166,9 @@ openai_api_key: sk-...
 # ollama_base_url: http://localhost:11434/v1
 # ollama_model: llama3.2
 # Optional: pick a different model for a hosted provider
-# anthropic_model: claude-sonnet-4-5
-# openai_model: gpt-4o
+# anthropic_model: claude-sonnet-5-5
+# openai_model: gpt-6-sol
+# openai_reasoning_effort: low   # none, low, medium, high, xhigh, max
 # Optional: stop saving queries to the history file
 # disable_history: true
 ```
@@ -192,9 +193,10 @@ Environment variables always take precedence over the config file:
 5. `LMSTUDIO_MODEL` env var → `lmstudio_model` in config → default `local-model`
 6. `OLLAMA_BASE_URL` env var → `ollama_base_url` in config → default `http://localhost:11434/v1`
 7. `OLLAMA_MODEL` env var → `ollama_model` in config → default `llama3.2`
-8. `HOWTFDOI_ANTHROPIC_MODEL` env var → `anthropic_model` in config → default `claude-haiku-4-5`
-9. `HOWTFDOI_OPENAI_MODEL` env var → `openai_model` in config → default `gpt-4o-mini`
-10. `HOWTFDOI_NO_HISTORY=1` env var or `disable_history: true` in config turns off the history file
+8. `HOWTFDOI_ANTHROPIC_MODEL` env var → `anthropic_model` in config → default `claude-haiku-5-5`
+9. `HOWTFDOI_OPENAI_MODEL` env var → `openai_model` in config → default `gpt-6-luna`
+10. `HOWTFDOI_OPENAI_REASONING_EFFORT` env var → `openai_reasoning_effort` in config → default `none` for `gpt-6-luna` (fastest answers), not sent for other models unless you set it
+11. `HOWTFDOI_NO_HISTORY=1` env var or `disable_history: true` in config turns off the history file
 
 ### Choosing a Provider
 
@@ -401,7 +403,7 @@ howtfdoi test network connection
 
 ## Why howtfdoi?
 
-- **Blazing fast**: Uses fast models (Claude Haiku or GPT-4o-mini) with streaming + prompt caching
+- **Blazing fast**: Uses fast models (Claude Haiku 5.5 or GPT-6 Luna) with streaming + prompt caching
 - **Flexible**: Choose between Claude, ChatGPT, or local LM Studio/Ollama
 - **Natural language**: Ask questions the way you think
 - **CLI focused**: Specialized for command-line tools
@@ -491,7 +493,7 @@ he grep
 
 1. Takes your natural language question
 2. Determines which AI provider to use (Claude, ChatGPT, or LM Studio)
-3. Streams to the selected API using fast models (Haiku, GPT-4o-mini, or local)
+3. Streams to the selected API using fast models (Claude Haiku 5.5, GPT-6 Luna, or local)
 4. Uses prompt caching for repeated queries (even faster with Claude!)
 5. Platform detection ensures OS-specific answers
 6. Parses and colorizes the output

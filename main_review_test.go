@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	openai "github.com/sashabaranov/go-openai"
 )
 
 // Model output must not be able to drive the terminal: escape sequences,
@@ -530,5 +531,76 @@ func TestTUIExecuteExamplesDoesNotConfirm(t *testing.T) {
 	updated, _ := m.Update(queryResultMsg{response: resp, query: "ls", opts: ResponseOptions{Execute: true}})
 	if fm := updated.(tuiModel); fm.state == tuiStateConfirm {
 		t.Error("examples response must not prompt to execute")
+	}
+}
+
+func TestResolveReasoningEffort(t *testing.T) {
+	tests := []struct {
+		model, configured, want string
+	}{
+		{gptModel, "", defaultOpenAIReasoningEffort},
+		{gptModel, "low", "low"},
+		{"gpt-4o-mini", "", ""},
+		{"gpt-4o-mini", "medium", "medium"},
+	}
+	for _, tt := range tests {
+		if got := resolveReasoningEffort(tt.model, tt.configured); got != tt.want {
+			t.Errorf("resolveReasoningEffort(%q, %q) = %q, want %q", tt.model, tt.configured, got, tt.want)
+		}
+	}
+}
+
+// The hosted OpenAI request must use max_completion_tokens (reasoning models
+// reject max_tokens) and pass go-openai's own reasoning-model validation.
+func TestOpenAIProviderRequestShape(t *testing.T) {
+	p := NewOpenAIProvider("k", "", resolveReasoningEffort(gptModel, ""))
+	req := p.buildRequest("sys", "q")
+	if req.Model != gptModel {
+		t.Errorf("Model = %q, want %q", req.Model, gptModel)
+	}
+	if req.MaxTokens != 0 || req.MaxCompletionTokens != maxTokens { //nolint:staticcheck // asserting the deprecated field is unset
+		t.Errorf("MaxTokens = %d, MaxCompletionTokens = %d", req.MaxTokens, req.MaxCompletionTokens) //nolint:staticcheck // see above
+	}
+	if req.ReasoningEffort != defaultOpenAIReasoningEffort {
+		t.Errorf("ReasoningEffort = %q, want %q", req.ReasoningEffort, defaultOpenAIReasoningEffort)
+	}
+	if err := openai.NewReasoningValidator().Validate(req); err != nil {
+		t.Errorf("request fails go-openai validation: %v", err)
+	}
+}
+
+// Local OpenAI-compatible servers keep max_tokens and never get reasoning_effort.
+func TestOpenAICompatibleProviderRequestShape(t *testing.T) {
+	req := NewOpenAICompatibleProvider("http://localhost:11434/v1", "llama3.2").buildRequest("sys", "q")
+	if req.MaxTokens != maxTokens || req.MaxCompletionTokens != 0 { //nolint:staticcheck // local servers use max_tokens
+		t.Errorf("MaxTokens = %d, MaxCompletionTokens = %d", req.MaxTokens, req.MaxCompletionTokens) //nolint:staticcheck // see above
+	}
+	if req.ReasoningEffort != "" {
+		t.Errorf("ReasoningEffort = %q, want empty", req.ReasoningEffort)
+	}
+}
+
+func TestApplyProviderSettingsReasoningEffort(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "")
+	t.Setenv("HOWTFDOI_OPENAI_MODEL", "")
+	t.Setenv("HOWTFDOI_OPENAI_REASONING_EFFORT", "")
+
+	cfg := Config{Provider: providerOpenAI}
+	applyProviderSettings(&cfg, FileConfig{})
+	if cfg.Model != gptModel || cfg.ReasoningEffort != defaultOpenAIReasoningEffort {
+		t.Errorf("defaults = model %q effort %q", cfg.Model, cfg.ReasoningEffort)
+	}
+
+	cfg = Config{Provider: providerOpenAI}
+	applyProviderSettings(&cfg, FileConfig{OpenAIModel: "gpt-4o-mini"})
+	if cfg.ReasoningEffort != "" {
+		t.Errorf("non-default model should not get a default effort, got %q", cfg.ReasoningEffort)
+	}
+
+	t.Setenv("HOWTFDOI_OPENAI_REASONING_EFFORT", "low")
+	cfg = Config{Provider: providerOpenAI}
+	applyProviderSettings(&cfg, FileConfig{OpenAIReasoningEffort: "high"})
+	if cfg.ReasoningEffort != "low" {
+		t.Errorf("env effort should win, got %q", cfg.ReasoningEffort)
 	}
 }

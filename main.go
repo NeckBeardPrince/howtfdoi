@@ -36,9 +36,13 @@ import (
 const (
 	// Default models (override with HOWTFDOI_ANTHROPIC_MODEL / HOWTFDOI_OPENAI_MODEL
 	// or anthropic_model / openai_model in the config file)
-	claudeModel = anthropic.ModelClaudeHaiku4_5
-	gptModel    = "gpt-4o-mini"
-	maxTokens   = 1024
+	claudeModel = anthropic.ModelClaudeHaiku5_5
+	gptModel    = openai.GPT6Luna
+	// Reasoning effort sent with the default OpenAI model. "none" skips
+	// reasoning so answers come back fast. Override with
+	// HOWTFDOI_OPENAI_REASONING_EFFORT or openai_reasoning_effort.
+	defaultOpenAIReasoningEffort = openai.ReasoningEffortNone
+	maxTokens                    = 1024
 
 	// History file name
 	historyFileName = "history.log"
@@ -134,30 +138,33 @@ var (
 
 // FileConfig holds configuration loaded from the YAML config file
 type FileConfig struct {
-	Provider        string `yaml:"provider,omitempty"`
-	AnthropicKey    string `yaml:"anthropic_api_key,omitempty"`
-	OpenAIKey       string `yaml:"openai_api_key,omitempty"`
-	AnthropicModel  string `yaml:"anthropic_model,omitempty"`
-	OpenAIModel     string `yaml:"openai_model,omitempty"`
-	LMStudioBaseURL string `yaml:"lmstudio_base_url,omitempty"`
-	LMStudioModel   string `yaml:"lmstudio_model,omitempty"`
-	OllamaBaseURL   string `yaml:"ollama_base_url,omitempty"`
-	OllamaModel     string `yaml:"ollama_model,omitempty"`
-	RequestTimeout  string `yaml:"request_timeout,omitempty"` // Go duration string, e.g. "30s", "2m"
-	DisableHistory  bool   `yaml:"disable_history,omitempty"`
+	Provider       string `yaml:"provider,omitempty"`
+	AnthropicKey   string `yaml:"anthropic_api_key,omitempty"`
+	OpenAIKey      string `yaml:"openai_api_key,omitempty"`
+	AnthropicModel string `yaml:"anthropic_model,omitempty"`
+	OpenAIModel    string `yaml:"openai_model,omitempty"`
+	// Reasoning effort for OpenAI reasoning models: none, low, medium, high, ...
+	OpenAIReasoningEffort string `yaml:"openai_reasoning_effort,omitempty"`
+	LMStudioBaseURL       string `yaml:"lmstudio_base_url,omitempty"`
+	LMStudioModel         string `yaml:"lmstudio_model,omitempty"`
+	OllamaBaseURL         string `yaml:"ollama_base_url,omitempty"`
+	OllamaModel           string `yaml:"ollama_model,omitempty"`
+	RequestTimeout        string `yaml:"request_timeout,omitempty"` // Go duration string, e.g. "30s", "2m"
+	DisableHistory        bool   `yaml:"disable_history,omitempty"`
 }
 
 // Config holds runtime configuration
 type Config struct {
-	APIKey         string
-	HistoryFile    string
-	DisableHistory bool
-	Platform       string
-	Verbose        bool
-	Provider       string        // "anthropic", "openai", "lmstudio", or "ollama"
-	Model          string        // model name for the selected provider
-	BaseURL        string        // server URL for local OpenAI-compatible providers
-	RequestTimeout time.Duration // 0 = use defaultRequestTimeout, <0 = no timeout
+	APIKey          string
+	HistoryFile     string
+	DisableHistory  bool
+	Platform        string
+	Verbose         bool
+	Provider        string        // "anthropic", "openai", "lmstudio", or "ollama"
+	Model           string        // model name for the selected provider
+	ReasoningEffort string        // OpenAI reasoning_effort; "" = not sent
+	BaseURL         string        // server URL for local OpenAI-compatible providers
+	RequestTimeout  time.Duration // 0 = use defaultRequestTimeout, <0 = no timeout
 }
 
 // Response holds the parsed response.
@@ -267,19 +274,40 @@ func (p *AnthropicProvider) QueryStream(ctx context.Context, systemPrompt, userQ
 // OpenAIProvider implements Provider for OpenAI's API and any
 // OpenAI-compatible server (LM Studio, Ollama).
 type OpenAIProvider struct {
-	client *openai.Client
-	model  string
+	client          *openai.Client
+	model           string
+	reasoningEffort string // sent as reasoning_effort when non-empty
+	// legacyMaxTokens sends max_tokens instead of max_completion_tokens.
+	// OpenAI's reasoning models reject max_tokens, but local
+	// OpenAI-compatible servers (LM Studio, Ollama) expect it.
+	legacyMaxTokens bool
 }
 
-// NewOpenAIProvider creates a new OpenAI provider. An empty model uses gptModel.
-func NewOpenAIProvider(apiKey, model string) *OpenAIProvider {
+// NewOpenAIProvider creates a new OpenAI provider. An empty model uses
+// gptModel; an empty reasoningEffort is left out of the request.
+func NewOpenAIProvider(apiKey, model, reasoningEffort string) *OpenAIProvider {
 	if model == "" {
 		model = gptModel
 	}
 	return &OpenAIProvider{
-		client: openai.NewClient(apiKey),
-		model:  model,
+		client:          openai.NewClient(apiKey),
+		model:           model,
+		reasoningEffort: reasoningEffort,
 	}
+}
+
+// resolveReasoningEffort picks the reasoning_effort to send to OpenAI. An
+// explicit setting always wins. Otherwise the default model gets
+// defaultOpenAIReasoningEffort, and any other model gets none at all, since
+// non-reasoning models (e.g. gpt-4o-mini) reject the parameter.
+func resolveReasoningEffort(model, configured string) string {
+	if configured != "" {
+		return configured
+	}
+	if model == gptModel {
+		return defaultOpenAIReasoningEffort
+	}
+	return ""
 }
 
 // NewOpenAICompatibleProvider creates a provider for a local OpenAI-compatible
@@ -288,23 +316,17 @@ func NewOpenAICompatibleProvider(baseURL, model string) *OpenAIProvider {
 	config := openai.DefaultConfig("")
 	config.BaseURL = baseURL
 	return &OpenAIProvider{
-		client: openai.NewClientWithConfig(config),
-		model:  model,
+		client:          openai.NewClientWithConfig(config),
+		model:           model,
+		legacyMaxTokens: true,
 	}
 }
 
-// Query sends a query to OpenAI's API
-func (p *OpenAIProvider) Query(ctx context.Context, systemPrompt, userQuery string) (string, error) {
-	return p.QueryStream(ctx, systemPrompt, userQuery, nil)
-}
-
-// QueryStream sends a query to OpenAI's API, passing each content delta to onChunk.
-func (p *OpenAIProvider) QueryStream(ctx context.Context, systemPrompt, userQuery string, onChunk func(string)) (string, error) {
-	stream, err := p.client.CreateChatCompletionStream(ctx, openai.ChatCompletionRequest{
-		Model: p.model,
-		// max_tokens is deprecated by OpenAI in favor of max_completion_tokens,
-		// but it is the field LM Studio and Ollama's compatible APIs accept.
-		MaxTokens: maxTokens, //nolint:staticcheck // see comment above
+// buildRequest builds the streaming chat completion request for this provider.
+func (p *OpenAIProvider) buildRequest(systemPrompt, userQuery string) openai.ChatCompletionRequest {
+	req := openai.ChatCompletionRequest{
+		Model:           p.model,
+		ReasoningEffort: p.reasoningEffort,
 		Messages: []openai.ChatCompletionMessage{
 			{
 				Role:    openai.ChatMessageRoleSystem,
@@ -315,7 +337,23 @@ func (p *OpenAIProvider) QueryStream(ctx context.Context, systemPrompt, userQuer
 				Content: userQuery,
 			},
 		},
-	})
+	}
+	if p.legacyMaxTokens {
+		req.MaxTokens = maxTokens //nolint:staticcheck // local servers accept max_tokens, see legacyMaxTokens
+	} else {
+		req.MaxCompletionTokens = maxTokens
+	}
+	return req
+}
+
+// Query sends a query to OpenAI's API
+func (p *OpenAIProvider) Query(ctx context.Context, systemPrompt, userQuery string) (string, error) {
+	return p.QueryStream(ctx, systemPrompt, userQuery, nil)
+}
+
+// QueryStream sends a query to OpenAI's API, passing each content delta to onChunk.
+func (p *OpenAIProvider) QueryStream(ctx context.Context, systemPrompt, userQuery string, onChunk func(string)) (string, error) {
+	stream, err := p.client.CreateChatCompletionStream(ctx, p.buildRequest(systemPrompt, userQuery))
 	if err != nil {
 		return "", err
 	}
@@ -347,7 +385,7 @@ func (p *OpenAIProvider) QueryStream(ctx context.Context, systemPrompt, userQuer
 func newProvider(config Config) (Provider, error) {
 	switch config.Provider {
 	case providerOpenAI:
-		return NewOpenAIProvider(config.APIKey, config.Model), nil
+		return NewOpenAIProvider(config.APIKey, config.Model, config.ReasoningEffort), nil
 	case providerAnthropic:
 		return NewAnthropicProvider(config.APIKey, config.Model), nil
 	case providerLMStudio, providerOllama:
@@ -482,6 +520,8 @@ func printUsage() {
 	fmt.Fprintf(w, "                            (defaults to anthropic, or auto-detects from available keys)\n")
 	fmt.Fprintf(w, "  HOWTFDOI_ANTHROPIC_MODEL  Anthropic model (default: %s)\n", claudeModel)
 	fmt.Fprintf(w, "  HOWTFDOI_OPENAI_MODEL     OpenAI model (default: %s)\n", gptModel)
+	fmt.Fprintf(w, "  HOWTFDOI_OPENAI_REASONING_EFFORT  OpenAI reasoning effort, e.g. none, low, medium\n")
+	fmt.Fprintf(w, "                            (default: %s for %s, not sent for other models)\n", defaultOpenAIReasoningEffort, gptModel)
 	fmt.Fprintf(w, "  HOWTFDOI_REQUEST_TIMEOUT  Request timeout as a Go duration (e.g. 30s, 2m). Default: %v.\n", defaultRequestTimeout)
 	fmt.Fprintf(w, "                            Set to a negative value (e.g. -1s) to disable the timeout.\n")
 	fmt.Fprintf(w, "  HOWTFDOI_NO_HISTORY       Set to 1 to stop saving queries to the history file\n")
@@ -697,7 +737,7 @@ func resolveProvider(fc FileConfig) (provider string, autoDetect bool) {
 // applyProviderSettings fills in the API key, model, and base URL for
 // cfg.Provider. Priority: env vars > config file > defaults.
 func applyProviderSettings(cfg *Config, fc FileConfig) {
-	cfg.APIKey, cfg.Model, cfg.BaseURL = "", "", ""
+	cfg.APIKey, cfg.Model, cfg.BaseURL, cfg.ReasoningEffort = "", "", "", ""
 	switch cfg.Provider {
 	case providerAnthropic:
 		cfg.APIKey = firstNonEmpty(os.Getenv("ANTHROPIC_API_KEY"), fc.AnthropicKey)
@@ -705,6 +745,8 @@ func applyProviderSettings(cfg *Config, fc FileConfig) {
 	case providerOpenAI:
 		cfg.APIKey = firstNonEmpty(os.Getenv("OPENAI_API_KEY"), fc.OpenAIKey)
 		cfg.Model = firstNonEmpty(os.Getenv("HOWTFDOI_OPENAI_MODEL"), fc.OpenAIModel, gptModel)
+		cfg.ReasoningEffort = resolveReasoningEffort(cfg.Model,
+			firstNonEmpty(os.Getenv("HOWTFDOI_OPENAI_REASONING_EFFORT"), fc.OpenAIReasoningEffort))
 	case providerLMStudio:
 		cfg.BaseURL, cfg.Model = resolveLMStudioConfig(fc)
 	case providerOllama:
@@ -787,6 +829,9 @@ func setupConfig(verbose bool) Config {
 	if verbose {
 		color.Cyan("Using AI provider: %s", cfg.Provider)
 		color.Cyan("Model: %s", cfg.Model)
+		if cfg.ReasoningEffort != "" {
+			color.Cyan("Reasoning effort: %s", cfg.ReasoningEffort)
+		}
 		if cfg.BaseURL != "" {
 			color.Cyan("Base URL: %s", cfg.BaseURL)
 		}
