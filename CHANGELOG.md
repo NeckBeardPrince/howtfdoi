@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Package layout**: The single `main.go` is split into `cmd/howtfdoi` plus `internal/` packages (`config`, `provider`, `query`, `response`, `history`, `safety`, `termio`, `tui`, `version`), each with its tests beside it. Behavior is unchanged.
+- **`go install` path**: Install from source with `go install github.com/neckbeardprince/howtfdoi/cmd/howtfdoi@latest`. The old module-root path no longer has a `main` package. Homebrew and release archives are unaffected.
+- **Build version flag**: `-ldflags` now sets `github.com/neckbeardprince/howtfdoi/internal/version.Version` instead of `main.version`. The Makefile and GoReleaser config are updated.
+- The example config moved to `examples/howtfdoi.example.yaml`. Release archives still contain it at the top level.
+
 ## [1.1.0] - 2026-12-01
 
 Security hardening, live streaming, piped context, 1Password API keys, a config file generator, and newer default models.

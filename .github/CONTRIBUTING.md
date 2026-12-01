@@ -44,7 +44,7 @@ pre-commit run
 
 ```bash
 # Build
-go build -o howtfdoi
+go build -o howtfdoi ./cmd/howtfdoi
 
 # Run tests (when added)
 go test -v ./...
