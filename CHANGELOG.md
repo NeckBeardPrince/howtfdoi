@@ -7,12 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
+Repository restructure: the single `main.go` becomes `cmd/howtfdoi` plus `internal/` packages. No behavior changes.
+
 ### Changed
 
 - **Package layout**: The single `main.go` is split into `cmd/howtfdoi` plus `internal/` packages (`config`, `provider`, `query`, `response`, `history`, `safety`, `termio`, `tui`, `version`), each with its tests beside it. Behavior is unchanged.
 - **`go install` path**: Install from source with `go install github.com/neckbeardprince/howtfdoi/cmd/howtfdoi@latest`. The old module-root path no longer has a `main` package. Homebrew and release archives are unaffected.
 - **Build version flag**: `-ldflags` now sets `github.com/neckbeardprince/howtfdoi/internal/version.Version` instead of `main.version`. The Makefile and GoReleaser config are updated.
 - The example config moved to `examples/howtfdoi.example.yaml`. Release archives still contain it at the top level.
+- `SECURITY.md` moved to `.github/`.
+- **Renovate runs `go mod tidy`** on Go dependency updates, so its PRs pass the CI tidy check ([PR #190][pr190]).
+
+### Dependencies
+
+- Upgraded `github.com/anthropics/anthropic-sdk-go/v2` v2.13.0 → v2.15.0 ([PR #189][pr189])
+- Upgraded `github.com/sashabaranov/go-openai` v1.43.0 → v1.44.0 ([PR #189][pr189])
+- Upgraded `github/codeql-action` v4.39.4 → v4.39.5 ([PR #188][pr188])
+
+[pr188]: https://github.com/NeckBeardPrince/howtfdoi/pull/188
+[pr189]: https://github.com/NeckBeardPrince/howtfdoi/pull/189
+[pr190]: https://github.com/NeckBeardPrince/howtfdoi/pull/190
 
 ## [1.1.0] - 2026-12-01
 
@@ -417,7 +433,8 @@ Fixes from the v1.0.15 Copilot review ([PR #70][pr70]).
 - Confirmation prompts before command execution
 - API key validation on startup
 
-[Unreleased]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.20...v1.1.0
 [1.0.20]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.19...v1.0.20
 [1.0.19]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.18...v1.0.19
