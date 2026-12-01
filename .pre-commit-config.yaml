@@ -26,14 +26,14 @@ repos:
 
   # Commit message format (conventional commits)
   - repo: https://github.com/compilerla/conventional-pre-commit
-    rev: v4.4.0
+    rev: v4.5.0
     hooks:
       - id: conventional-pre-commit
         stages: [commit-msg]
 
   # GGShield and Gitleaks for secret scanning
   - repo: https://github.com/gitguardian/ggshield
-    rev: v1.54.0
+    rev: v1.57.0
     hooks:
       - id: ggshield
         language_version: python3
