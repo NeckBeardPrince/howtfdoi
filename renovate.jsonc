@@ -5,6 +5,9 @@
   // Start with Renovate's opinionated best practices as baseline
   "extends": ["config:best-practices"],
 
+  // Run go mod tidy after Go updates so go.sum passes the CI tidy check
+  "postUpdateOptions": ["gomodTidy"],
+
   // === ASSIGNMENT & REVIEW ===
   // Who gets assigned to dependency PRs
   "assignees": ["NeckBeardPrince"],
