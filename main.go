@@ -409,6 +409,10 @@ _howtfdoi() {
         COMPREPLY=($(compgen -W "bash zsh fish" -- "${cur}"))
         return 0
     fi
+    if [[ "${prev}" == "config" ]]; then
+        COMPREPLY=($(compgen -W "init update example path" -- "${cur}"))
+        return 0
+    fi
 
     case "${cur}" in
         -*)
@@ -418,7 +422,7 @@ _howtfdoi() {
     esac
 
     if [[ ${COMP_CWORD} -eq 1 ]]; then
-        COMPREPLY=($(compgen -W "completion" -- "${cur}"))
+        COMPREPLY=($(compgen -W "completion config" -- "${cur}"))
         return 0
     fi
 
@@ -436,6 +440,10 @@ func completionZsh() string {
 _howtfdoi() {
     if [[ ${words[2]} == completion ]]; then
         _values 'shell' bash zsh fish
+        return
+    fi
+    if [[ ${words[2]} == config ]]; then
+        _values 'config command' init update example path
         return
     fi
     _arguments \
@@ -464,6 +472,11 @@ complete -c howtfdoi -l version -d 'Show version information'
 complete -c howtfdoi -l help -d 'Show help'
 complete -c howtfdoi -n '__fish_use_subcommand' -a completion -d 'Print a shell completion script'
 complete -c howtfdoi -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
+complete -c howtfdoi -n '__fish_use_subcommand' -a config -d 'Create, update, or print the config file'
+complete -c howtfdoi -n '__fish_seen_subcommand_from config' -a init -d 'Write a config file listing every option'
+complete -c howtfdoi -n '__fish_seen_subcommand_from config' -a update -d 'Add options from newer releases'
+complete -c howtfdoi -n '__fish_seen_subcommand_from config' -a example -d 'Print the full config file'
+complete -c howtfdoi -n '__fish_seen_subcommand_from config' -a path -d 'Print the config file location'
 `
 }
 
@@ -503,7 +516,11 @@ func printUsage() {
 	fmt.Fprintf(w, "  howtfdoi [flags] <query>\n")
 	fmt.Fprintf(w, "  <command> | howtfdoi [flags] <query>   (piped text is sent as context)\n")
 	fmt.Fprintf(w, "  howtfdoi              (interactive mode)\n")
-	fmt.Fprintf(w, "  howtfdoi completion <bash|zsh|fish>\n\n")
+	fmt.Fprintf(w, "  howtfdoi completion <bash|zsh|fish>\n")
+	fmt.Fprintf(w, "  howtfdoi config init      (write a config file listing every option)\n")
+	fmt.Fprintf(w, "  howtfdoi config update    (add options from newer releases to your config file)\n")
+	fmt.Fprintf(w, "  howtfdoi config example   (print the full config file with defaults)\n")
+	fmt.Fprintf(w, "  howtfdoi config path      (print the config file location)\n\n")
 
 	fmt.Fprintf(w, "FLAGS:\n")
 	flag.PrintDefaults()
@@ -512,6 +529,7 @@ func printUsage() {
 	fmt.Fprintf(w, "  %s\n", configFilePath())
 	fmt.Fprintf(w, "  API keys and provider preference can be stored in this YAML file.\n")
 	fmt.Fprintf(w, "  Environment variables take precedence over config file values.\n")
+	fmt.Fprintf(w, "  Run `howtfdoi config example` to see every option and its default.\n")
 
 	fmt.Fprintf(w, "\nENVIRONMENT VARIABLES:\n")
 	fmt.Fprintf(w, "  ANTHROPIC_API_KEY         Your Anthropic API key (get it at console.anthropic.com)\n")
@@ -552,6 +570,10 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "completion" {
 		fmt.Fprintf(os.Stderr, "Usage: howtfdoi completion <bash|zsh|fish>\n")
 		os.Exit(1)
+	}
+	// `howtfdoi config <init|update|example|path>` also needs no API key.
+	if isConfigSubcommand(os.Args[1:]) {
+		os.Exit(runConfigCommand(os.Args[2], os.Stdout, os.Stderr))
 	}
 
 	flag.Usage = printUsage
@@ -940,10 +962,28 @@ func saveConfigFile(fc FileConfig) error {
 		return fmt.Errorf("could not marshal config: %w", err)
 	}
 
-	header := "# WARNING: This file contains API keys. Do NOT commit this file to git.\n" +
-		"# Add this file to your .gitignore if it is inside a repository.\n\n"
+	if err := writeConfigAtomic(configFilePath(), []byte(configFileHeader+"\n"+string(data))); err != nil {
+		return err
+	}
+	ensureConfigGitignore(configDir)
+	return nil
+}
 
-	tmp, err := os.CreateTemp(configDir, ".howtfdoi-*.yaml")
+// configFileHeader opens every config file howtfdoi writes.
+const configFileHeader = "# WARNING: This file contains API keys. Do NOT commit this file to git.\n" +
+	"# Add this file to your .gitignore if it is inside a repository.\n"
+
+// writeConfigAtomic writes data to path through a 0600 temporary file that is
+// renamed into place, so readers never see a half-written file and an existing
+// file with looser permissions is replaced rather than reused. A symlinked
+// config file (for example one kept in a dotfiles repo) is followed, so the
+// link stays intact and its target is updated.
+func writeConfigAtomic(path string, data []byte) error {
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".howtfdoi-*.yaml")
 	if err != nil {
 		return fmt.Errorf("could not write config file: %w", err)
 	}
@@ -954,28 +994,253 @@ func saveConfigFile(fc FileConfig) error {
 		tmp.Close()
 		return fmt.Errorf("could not set config file permissions: %w", err)
 	}
-	if _, err := tmp.WriteString(header + string(data)); err != nil {
+	if _, err := tmp.Write(data); err != nil {
 		tmp.Close()
 		return fmt.Errorf("could not write config file: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("could not write config file: %w", err)
 	}
-	if err := os.Rename(tmpPath, configFilePath()); err != nil {
+	if err := os.Rename(tmpPath, path); err != nil {
 		return fmt.Errorf("could not write config file: %w", err)
 	}
+	return nil
+}
 
-	// Write a .gitignore to protect against accidental commits
+// ensureConfigGitignore writes a .gitignore next to the config file to
+// protect against accidental commits. Failure is reported but not fatal.
+func ensureConfigGitignore(configDir string) {
 	gitignorePath := filepath.Join(configDir, ".gitignore")
 	if _, err := os.Stat(gitignorePath); os.IsNotExist(err) {
 		gitignoreContent := "# Ignore config file containing API keys\n" + configFileName + "\n"
 		if err := os.WriteFile(gitignorePath, []byte(gitignoreContent), 0600); err != nil {
-			// Non-fatal — warn but don't fail
 			fmt.Fprintf(os.Stderr, "Warning: Could not create .gitignore in config directory: %v\n", err)
 		}
 	}
+}
 
+// configOption describes one key of the YAML config file.
+type configOption struct {
+	Key     string
+	Value   string   // default or example value, written commented out
+	Comment []string // lines written above the key, without the "# " prefix
+}
+
+// configSection groups related options under a heading in the skeleton.
+type configSection struct {
+	Title   string
+	Options []configOption
+}
+
+// configSections is the single source of truth for every config file option.
+// It drives `howtfdoi config example|init|update` and howtfdoi.example.yaml.
+// TestConfigSectionsCoverFileConfig fails when a FileConfig field is missing
+// here, so a new option cannot ship without showing up in the skeleton.
+func configSections() []configSection {
+	return []configSection{
+		{"Provider", []configOption{
+			{"provider", providerAnthropic, []string{
+				"AI provider: anthropic (alias: claude), openai (alias: chatgpt), lmstudio, or ollama.",
+				"When unset, howtfdoi uses whichever API key it finds. Env: HOWTFDOI_AI_PROVIDER",
+			}},
+		}},
+		{"Anthropic (Claude)", []configOption{
+			{"anthropic_api_key", "sk-ant-...", []string{
+				"Get a key at https://console.anthropic.com/settings/keys. Env: ANTHROPIC_API_KEY",
+			}},
+			{"anthropic_model", fmt.Sprint(claudeModel), []string{
+				"Env: HOWTFDOI_ANTHROPIC_MODEL",
+			}},
+		}},
+		{"OpenAI (ChatGPT)", []configOption{
+			{"openai_api_key", "sk-...", []string{
+				"Get a key at https://platform.openai.com/api-keys. Env: OPENAI_API_KEY",
+			}},
+			{"openai_model", fmt.Sprint(gptModel), []string{
+				"Env: HOWTFDOI_OPENAI_MODEL",
+			}},
+			{"openai_reasoning_effort", fmt.Sprint(defaultOpenAIReasoningEffort), []string{
+				"Reasoning effort for OpenAI reasoning models: none, low, medium, high, xhigh, max.",
+				fmt.Sprintf("Default: %s for %s, not sent for other models. Env: HOWTFDOI_OPENAI_REASONING_EFFORT",
+					defaultOpenAIReasoningEffort, gptModel),
+			}},
+		}},
+		{"LM Studio (local)", []configOption{
+			{"lmstudio_base_url", defaultLMStudioBaseURL, []string{"Env: LMSTUDIO_BASE_URL"}},
+			{"lmstudio_model", defaultLMStudioModel, []string{"Env: LMSTUDIO_MODEL"}},
+		}},
+		{"Ollama (local)", []configOption{
+			{"ollama_base_url", defaultOllamaBaseURL, []string{"Env: OLLAMA_BASE_URL"}},
+			{"ollama_model", defaultOllamaModel, []string{"Env: OLLAMA_MODEL"}},
+		}},
+		{"General", []configOption{
+			{"request_timeout", fmt.Sprintf("%ds", int(defaultRequestTimeout.Seconds())), []string{
+				"Request timeout as a Go duration (30s, 2m). A negative value disables it.",
+				"Env: HOWTFDOI_REQUEST_TIMEOUT",
+			}},
+			{"disable_history", "false", []string{
+				"Stop saving queries and answers to the history file. Env: HOWTFDOI_NO_HISTORY=1",
+			}},
+		}},
+	}
+}
+
+// writeConfigOption writes one commented-out option with its description.
+func writeConfigOption(b *strings.Builder, o configOption) {
+	for _, line := range o.Comment {
+		b.WriteString("# " + line + "\n")
+	}
+	fmt.Fprintf(b, "# %s: %s\n", o.Key, o.Value)
+}
+
+// configSkeleton returns a config file listing every option, commented out.
+// Leaving an option commented keeps the built-in default, so a later release
+// that changes a default (a newer model, say) takes effect automatically.
+func configSkeleton() string {
+	var b strings.Builder
+	b.WriteString(configFileHeader)
+	b.WriteString("#\n")
+	b.WriteString("# howtfdoi config file. Every option is commented out, so built-in defaults apply.\n")
+	b.WriteString("# Uncomment a line to override it. Environment variables override this file.\n")
+	b.WriteString("# Add options from newer releases with: howtfdoi config update\n")
+	for _, s := range configSections() {
+		fmt.Fprintf(&b, "\n# --- %s ---\n", s.Title)
+		for i, o := range s.Options {
+			if i > 0 {
+				b.WriteString("\n")
+			}
+			writeConfigOption(&b, o)
+		}
+	}
+	return b.String()
+}
+
+// missingConfigOptions returns the options that do not appear in data, set
+// or commented out. A commented-out key counts as present: the user has
+// already seen it, so `config update` does not add it again.
+func missingConfigOptions(data []byte) []configOption {
+	var missing []configOption
+	for _, s := range configSections() {
+		for _, o := range s.Options {
+			re := regexp.MustCompile(`(?m)^[ \t]*#?[ \t]*` + regexp.QuoteMeta(o.Key) + `[ \t]*:`)
+			if !re.Match(data) {
+				missing = append(missing, o)
+			}
+		}
+	}
+	return missing
+}
+
+// initConfigFile writes the config skeleton to path. It refuses to replace an
+// existing file.
+func initConfigFile(path string) error {
+	if _, err := os.Lstat(path); err == nil {
+		return fmt.Errorf("%s already exists. Run `howtfdoi config update` to add new options to it", path)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return fmt.Errorf("could not create config directory: %w", err)
+	}
+	if err := writeConfigAtomic(path, []byte(configSkeleton())); err != nil {
+		return err
+	}
+	ensureConfigGitignore(filepath.Dir(path))
 	return nil
+}
+
+// updateConfigFile appends every option missing from the config file at path,
+// commented out, and returns the keys it added. Existing values and comments
+// are kept byte for byte. When the file does not exist it is created from the
+// skeleton and created is true. A file that does not parse is left untouched.
+func updateConfigFile(path string) (added []string, created bool, err error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, true, initConfigFile(path)
+	}
+	if err != nil {
+		return nil, false, fmt.Errorf("could not read config file %s: %w", path, err)
+	}
+	var fc FileConfig
+	if err := yaml.Unmarshal(data, &fc); err != nil {
+		return nil, false, fmt.Errorf("could not parse config file %s, fix it first: %w", path, err)
+	}
+
+	missing := missingConfigOptions(data)
+	if len(missing) == 0 {
+		return nil, false, nil
+	}
+
+	var b strings.Builder
+	b.Write(data)
+	if len(data) > 0 && !strings.HasSuffix(string(data), "\n") {
+		b.WriteString("\n")
+	}
+	fmt.Fprintf(&b, "\n# --- Added by `howtfdoi config update` (version %s) ---\n", version)
+	b.WriteString("# Uncomment a line to override its default.\n")
+	for _, o := range missing {
+		b.WriteString("\n")
+		writeConfigOption(&b, o)
+		added = append(added, o.Key)
+	}
+
+	if err := writeConfigAtomic(path, []byte(b.String())); err != nil {
+		return nil, false, err
+	}
+	return added, false, nil
+}
+
+// configSubcommands lists the subcommands `howtfdoi config` accepts. Only an
+// exact match is treated as a subcommand, so a question that starts with the
+// word "config" still goes to the AI.
+var configSubcommands = []string{"init", "update", "example", "path"}
+
+// isConfigSubcommand reports whether args (os.Args[1:]) is a config subcommand.
+func isConfigSubcommand(args []string) bool {
+	if len(args) != 2 || args[0] != "config" {
+		return false
+	}
+	for _, s := range configSubcommands {
+		if args[1] == s {
+			return true
+		}
+	}
+	return false
+}
+
+// runConfigCommand runs `howtfdoi config <sub>` and returns the exit code.
+func runConfigCommand(sub string, stdout, stderr io.Writer) int {
+	path := configFilePath()
+	switch sub {
+	case "example":
+		fmt.Fprint(stdout, configSkeleton())
+	case "path":
+		fmt.Fprintln(stdout, path)
+	case "init":
+		if err := initConfigFile(path); err != nil {
+			fmt.Fprintf(stderr, "Error: %v\n", err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "Created %s\nEvery option is commented out. Uncomment the ones you want to change.\n", path)
+	case "update":
+		added, created, err := updateConfigFile(path)
+		switch {
+		case err != nil:
+			fmt.Fprintf(stderr, "Error: %v\n", err)
+			return 1
+		case created:
+			fmt.Fprintf(stdout, "Created %s with every option commented out.\n", path)
+		case len(added) == 0:
+			fmt.Fprintf(stdout, "%s already lists every option.\n", path)
+		default:
+			fmt.Fprintf(stdout, "Added %d option(s) to %s, commented out:\n", len(added), path)
+			for _, k := range added {
+				fmt.Fprintf(stdout, "  %s\n", k)
+			}
+		}
+	default:
+		fmt.Fprintf(stderr, "Usage: howtfdoi config <%s>\n", strings.Join(configSubcommands, "|"))
+		return 1
+	}
+	return 0
 }
 
 // readSecret reads a secret (API key) from stdin without echoing it to the

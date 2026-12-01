@@ -32,6 +32,11 @@ archives:
         formats:
           - zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+      - CHANGELOG.md
+      - howtfdoi.example.yaml
 
 checksum:
   name_template: "checksums.txt"

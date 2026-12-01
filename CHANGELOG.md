@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Live streaming**: Answers print line by line as they arrive when stdout is a terminal.
 - **Piped context**: `git status | howtfdoi undo my last commit` sends up to 32 KB of stdin to the model as context.
+- **Config file skeleton**: `howtfdoi config init` writes a config file listing every option, commented out with its default. After an upgrade, `howtfdoi config update` appends options added since your file was written, without touching existing values or comments. `howtfdoi config example` prints the full file, and `howtfdoi config path` prints its location. The same content ships as `howtfdoi.example.yaml` in the repository and release archives.
 - **Configurable hosted models**: `HOWTFDOI_ANTHROPIC_MODEL` / `anthropic_model` and `HOWTFDOI_OPENAI_MODEL` / `openai_model`.
 - **OpenAI reasoning effort**: `HOWTFDOI_OPENAI_REASONING_EFFORT` / `openai_reasoning_effort`. It defaults to `none` for the default model and is left out for other models unless set, because non-reasoning models reject it.
 - **History controls**: `HOWTFDOI_NO_HISTORY=1` or `disable_history: true` turns history off. The history file rotates to `history.log.1` at 1 MB.

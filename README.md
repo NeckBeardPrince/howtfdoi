@@ -173,6 +173,17 @@ openai_api_key: sk-...
 # disable_history: true
 ```
 
+#### Generate a config file with every option
+
+```bash
+howtfdoi config init      # write a config file listing every option, commented out
+howtfdoi config update    # after upgrading: add options from the new release to your file
+howtfdoi config example   # print the full file with defaults (also in howtfdoi.example.yaml)
+howtfdoi config path      # print where the config file lives
+```
+
+Every generated option is commented out, so built-in defaults apply until you uncomment a line. This means a release that changes a default, such as a newer model, takes effect without editing your file. `config update` appends only the options your file doesn't mention yet, set or commented out, and leaves your values and comments as they are. If your config file is a symlink, for example into a dotfiles repo, the link is kept and its target is updated.
+
 A `.gitignore` is automatically created in the config directory to prevent accidental commits. The file is written with `0600` permissions, and howtfdoi warns if other users can read it. If the file cannot be parsed, howtfdoi stops with an error instead of running first-time setup, so your existing settings are never overwritten.
 
 Set `XDG_CONFIG_HOME` to change the config directory:

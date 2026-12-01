@@ -27,6 +27,11 @@ go install
 ./howtfdoi -x list files          # Execute with confirmation
 ./howtfdoi -v find large files    # Verbose mode (shows data dir, config file, history saves)
 
+# Config file skeleton
+./howtfdoi config example          # print every option with its default
+XDG_CONFIG_HOME=/tmp/testconfig ./howtfdoi config init
+XDG_CONFIG_HOME=/tmp/testconfig ./howtfdoi config update
+
 # Test version and help
 ./howtfdoi --version              # Show version info
 ./howtfdoi --help                 # Show usage, flags, and examples
@@ -92,7 +97,9 @@ The entire application is in `main.go` - this is intentional for simplicity and 
 - `readConfigFile()`: Reads and parses YAML config; a missing file is a zero value, a parse error is returned. `setupConfig` treats a parse error as fatal so first-run setup never overwrites a broken file
 - `loadConfigFile()`: Lenient wrapper that warns and returns a zero value on error
 - `configPermissionWarning()`: Warns when the config file is readable by other users
-- `saveConfigFile()`: Writes config atomically (0600 temp file + rename) with warning header, creates `.gitignore` alongside to prevent accidental commits
+- `saveConfigFile()`: Writes config through `writeConfigAtomic()` (0600 temp file + rename, follows symlinks) with warning header, and `ensureConfigGitignore()` creates `.gitignore` alongside to prevent accidental commits
+- `configSections()`: Single source of truth for every config option (key, default, comment). Drives `howtfdoi config example|init|update|path` (`runConfigCommand`) and `howtfdoi.example.yaml`. **When adding a `FileConfig` field, add it here too**, then run `make example-config`. `TestConfigSectionsCoverFileConfig` and `TestExampleConfigFileUpToDate` fail until both are done
+- `updateConfigFile()`: Appends options missing from an existing file (set or commented out) as commented lines; existing bytes are kept as is, and a file that fails to parse is left untouched
 - Config file written with `0600` permissions, config directory with `0700`
 
 **First-Run Setup** (`runFirstTimeSetup`)

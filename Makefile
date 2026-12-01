@@ -1,4 +1,4 @@
-.PHONY: build install test lint fmt clean release help
+.PHONY: build install test lint fmt clean release help example-config
 
 # Variables
 BINARY_NAME=howtfdoi
@@ -16,6 +16,9 @@ install: ## Install to GOPATH/bin
 
 test: ## Run tests
 	go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
+
+example-config: ## Regenerate howtfdoi.example.yaml from the option list in main.go
+	go run . config example > howtfdoi.example.yaml
 
 lint: ## Run linters
 	golangci-lint run
