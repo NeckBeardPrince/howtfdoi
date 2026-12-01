@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Terminal escape sanitization**: Model output is stripped of terminal control characters (escape sequences, carriage returns, C1 controls, bidirectional overrides) before it is displayed, copied, or executed. A response can no longer hide part of a command at the confirmation prompt or write to the clipboard through OSC 52.
+- **`-x` confirmation reads the terminal**: The y/N answer is read from `/dev/tty` instead of stdin, so `echo y | howtfdoi -x ...` or a script cannot approve a command. `-x` refuses to run when no terminal is available, and also refuses multi-line commands or commands containing control characters.
+- **Config file safety**: A config file that fails to parse is now a fatal error instead of being silently ignored. Previously, first-run setup would then overwrite it. First-run setup also merges into the existing config instead of replacing it, so other providers' keys and settings survive. The config is written atomically with `0600` permissions even when the old file was more permissive, and `howtfdoi` warns when other users can read it.
+- **More dangerous-command patterns**: `rm -rf ~/`, `rm -r -f /`, `rm --recursive`, `$HOME` targets, `diskutil eraseDisk`, `shred`, `wipefs`, writes to NVMe and macOS disk devices, `find / -delete`, piping into `python`/`perl`/`ruby`/`node`, `chown -R ... /`, and `git push --force`.
+
+### Added
+
+- **Live streaming**: Answers print line by line as they arrive when stdout is a terminal.
+- **Piped context**: `git status | howtfdoi undo my last commit` sends up to 32 KB of stdin to the model as context.
+- **Configurable hosted models**: `HOWTFDOI_ANTHROPIC_MODEL` / `anthropic_model` and `HOWTFDOI_OPENAI_MODEL` / `openai_model`.
+- **History controls**: `HOWTFDOI_NO_HISTORY=1` or `disable_history: true` turns history off. The history file rotates to `history.log.1` at 1 MB.
+- **In-TUI execution**: `-x` in interactive mode asks for confirmation inside the TUI, runs the command, and returns to the session instead of exiting.
+- **Ctrl+C cancels a one-shot query cleanly** (exit code 130).
+- **CI**: `golangci-lint`, `govulncheck`, and a `go mod tidy -diff` check now run on every push and pull request. Releases get a build provenance attestation for `checksums.txt`.
+
+### Fixed
+
+- A `# comment` line in a normal answer no longer switches the response into examples mode, which silently disabled `-c` and `-x`. The response kind now follows the `-e` flag.
+- Clipboard failures are reported (with an install hint on Linux) instead of being ignored. `-c` and `-x` explain why they did nothing for `-e` output.
+- `claude` is accepted as a provider alias in the config file, and an unknown provider in the config file now prints a warning.
+- Help text lists Ollama and all environment variables, and describes `-x` correctly. Shell completions include the `completion` subcommand.
+- Examples mode now tells the model which platform you're on.
+
+### Changed
+
+- Provider resolution, the LM Studio and Ollama providers, and the two examples renderers were each merged into a single implementation.
+- `fieldalignment` is disabled in golangci-lint, and `unparam` is skipped in test files.
+- Removed stale entries from `go.sum`.
+
 ## [1.0.20] - 2026-10-21
 
 Migrates to `anthropic-sdk-go` v2 and replaces an unmaintained YAML dependency ([PR #168][pr168]).

@@ -39,7 +39,8 @@
         {
           "linters": [
             "errcheck",
-            "gosec"
+            "gosec",
+            "unparam"
           ],
           "path": "_test\\.go"
         }
@@ -56,6 +57,9 @@
         ]
       },
       "govet": {
+        "disable": [
+          "fieldalignment"
+        ],
         "enable-all": true
       },
       "revive": {

@@ -25,6 +25,7 @@ Ask CLI questions in plain English and get instant answers powered by Claude, Ch
 - ⚠️ **Danger warnings** - Highlights risky commands in yellow
 - 🔍 **Verbose mode** - Debug and troubleshoot with detailed logging
 - ⚡ **Blazing fast** - Uses prompt caching for speed
+- 📥 **Pipe in context** - `git status | howtfdoi undo my last commit` sends the piped text along with your question
 - 🔧 **Config file** - Persist API keys and provider in `~/.config/howtfdoi/howtfdoi.yaml`
 - 🧙 **First-run setup** - Interactive wizard configures your API key on first use
 - 🏠 **Local AI support** - Use LM Studio or Ollama for completely local, private, free AI
@@ -164,9 +165,14 @@ openai_api_key: sk-...
 # provider: ollama
 # ollama_base_url: http://localhost:11434/v1
 # ollama_model: llama3.2
+# Optional: pick a different model for a hosted provider
+# anthropic_model: claude-sonnet-4-5
+# openai_model: gpt-4o
+# Optional: stop saving queries to the history file
+# disable_history: true
 ```
 
-A `.gitignore` is automatically created in the config directory to prevent accidental commits.
+A `.gitignore` is automatically created in the config directory to prevent accidental commits. The file is written with `0600` permissions, and howtfdoi warns if other users can read it. If the file cannot be parsed, howtfdoi stops with an error instead of running first-time setup, so your existing settings are never overwritten.
 
 Set `XDG_CONFIG_HOME` to change the config directory:
 
@@ -184,6 +190,11 @@ Environment variables always take precedence over the config file:
 3. `OPENAI_API_KEY` env var → `openai_api_key` in config
 4. `LMSTUDIO_BASE_URL` env var → `lmstudio_base_url` in config → default `http://localhost:1234/v1`
 5. `LMSTUDIO_MODEL` env var → `lmstudio_model` in config → default `local-model`
+6. `OLLAMA_BASE_URL` env var → `ollama_base_url` in config → default `http://localhost:11434/v1`
+7. `OLLAMA_MODEL` env var → `ollama_model` in config → default `llama3.2`
+8. `HOWTFDOI_ANTHROPIC_MODEL` env var → `anthropic_model` in config → default `claude-haiku-4-5`
+9. `HOWTFDOI_OPENAI_MODEL` env var → `openai_model` in config → default `gpt-4o-mini`
+10. `HOWTFDOI_NO_HISTORY=1` env var or `disable_history: true` in config turns off the history file
 
 ### Choosing a Provider
 
@@ -236,6 +247,10 @@ howtfdoi -e grep
 howtfdoi -x list files
 # Runs 'ls' after confirmation
 
+# Pipe in context (up to 32 KB of stdin is sent with the question)
+git status | howtfdoi how do I undo my last commit
+cat error.log | howtfdoi what is causing this
+
 # Verbose mode (shows data directory, history saves)
 howtfdoi -v compress files
 # Displays: Using data directory: ~/.local/state/howtfdoi
@@ -258,7 +273,7 @@ howtfdoi
 - `-c` - Copy command to clipboard
 - `-e` - Show multiple examples
 - `-v` - Enable verbose logging (shows data directory, history saves)
-- `-x` - Execute command directly (asks for confirmation)
+- `-x` - Execute the command after you confirm. The confirmation is read from the terminal itself, so piped input or scripts can never answer it. In interactive mode the command runs inside the TUI and returns to it when done.
 - `--version` - Show version information
 - `--help` / `-h` - Show usage help and examples
 
@@ -292,10 +307,14 @@ Commands are displayed in **bold green**, explanations in gray. Warnings and dan
 
 Automatically warns you about potentially dangerous commands:
 
-- `rm -rf /` or `rm -rf *`
+- `rm -rf /`, `rm -rf ~/`, `rm -r -f $HOME`, and other recursive deletes of root or home
 - `dd` operations on devices
 - `mkfs` filesystem creation
+- `diskutil eraseDisk`, `shred`, writes to block devices, `find / -delete`
+- `curl ... | sh` style installers and `git push --force`
 - Fork bombs and other risky patterns
+
+howtfdoi also strips terminal control characters (escape sequences, carriage returns, bidirectional overrides) from every response before showing or running it, so a response cannot hide part of a command from you.
 
 ### 💾 Query History
 
@@ -322,6 +341,8 @@ export XDG_STATE_HOME=/custom/path
 howtfdoi find files
 # History saved to: /custom/path/howtfdoi/history.log
 ```
+
+The history file is rotated to `history.log.1` once it reaches 1 MB. To stop saving history, set `HOWTFDOI_NO_HISTORY=1` or add `disable_history: true` to your config file.
 
 ### 🔍 Verbose Mode
 
