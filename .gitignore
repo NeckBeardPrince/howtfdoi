@@ -1,7 +1,7 @@
 .claude/
-howtfdoi
+/howtfdoi
 coverage.txt
-howtfdoi-*
+/howtfdoi-*
 session-*
 
 # Test artifacts

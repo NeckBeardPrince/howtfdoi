@@ -67,13 +67,13 @@ xattr -d com.apple.quarantine $(which howtfdoi)
 
 ```bash
 # Build the binary
-go build -o howtfdoi
+go build -o howtfdoi ./cmd/howtfdoi
 
 # Optional: Install to your PATH
-go install
+go install ./cmd/howtfdoi
 
 # Or install directly
-go install github.com/neckbeardprince/howtfdoi@latest
+go install github.com/neckbeardprince/howtfdoi/cmd/howtfdoi@latest
 ```
 
 ## Setup
@@ -189,7 +189,7 @@ howtfdoi runs `op read` for the active provider's key on each run, so the key ne
 ```bash
 howtfdoi config init      # write a config file listing every option, commented out
 howtfdoi config update    # after upgrading: add options from the new release to your file
-howtfdoi config example   # print the full file with defaults (also in howtfdoi.example.yaml)
+howtfdoi config example   # print the full file with defaults (also in examples/howtfdoi.example.yaml)
 howtfdoi config path      # print where the config file lives
 ```
 
