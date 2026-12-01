@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
+Security hardening, live streaming, piped context, 1Password API keys, a config file generator, and newer default models.
+
 ### Security
 
+- **`-x` commands no longer see your API keys**: Commands run with `-x` previously inherited `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, so an AI-suggested command could read or send them. Both are now removed from the command's environment, in one-shot and interactive mode.
 - **Terminal escape sanitization**: Model output is stripped of terminal control characters (escape sequences, carriage returns, C1 controls, bidirectional overrides) before it is displayed, copied, or executed. A response can no longer hide part of a command at the confirmation prompt or write to the clipboard through OSC 52.
 - **`-x` confirmation reads the terminal**: The y/N answer is read from `/dev/tty` instead of stdin, so `echo y | howtfdoi -x ...` or a script cannot approve a command. `-x` refuses to run when no terminal is available, and also refuses multi-line commands or commands containing control characters.
 - **Config file safety**: A config file that fails to parse is now a fatal error instead of being silently ignored. Previously, first-run setup would then overwrite it. First-run setup also merges into the existing config instead of replacing it, so other providers' keys and settings survive. The config is written atomically with `0600` permissions even when the old file was more permissive, and `howtfdoi` warns when other users can read it.
@@ -405,6 +410,8 @@ Fixes from the v1.0.15 Copilot review ([PR #70][pr70]).
 - Confirmation prompts before command execution
 - API key validation on startup
 
+[Unreleased]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.20...v1.1.0
 [1.0.20]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.19...v1.0.20
 [1.0.19]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.18...v1.0.19
 [1.0.18]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.17...v1.0.18

@@ -281,7 +281,7 @@ howtfdoi -v compress files
 
 # Show version
 howtfdoi --version
-# Output: howtfdoi version 1.0.6
+# Output: howtfdoi version 1.1.0
 
 # Show help
 howtfdoi --help
@@ -297,7 +297,7 @@ howtfdoi
 - `-c` - Copy command to clipboard
 - `-e` - Show multiple examples
 - `-v` - Enable verbose logging (shows data directory, history saves)
-- `-x` - Execute the command after you confirm. The confirmation is read from the terminal itself, so piped input or scripts can never answer it. In interactive mode the command runs inside the TUI and returns to it when done.
+- `-x` - Execute the command after you confirm. The confirmation is read from the terminal itself, so piped input or scripts can never answer it. In interactive mode the command runs inside the TUI and returns to it when done. The command runs without `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` in its environment, so it can't read your keys.
 - `--version` - Show version information
 - `--help` / `-h` - Show usage help and examples
 

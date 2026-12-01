@@ -1992,6 +1992,39 @@ func confirmExecution(r io.Reader) bool {
 	return answer == "y" || answer == "yes"
 }
 
+// secretEnvVars are removed from the environment of commands run with -x.
+// The command came from an AI model, so it must not see the API keys
+// howtfdoi itself uses, even after the user approves it.
+var secretEnvVars = []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY"}
+
+// commandEnv returns environ without secretEnvVars. Names are compared
+// case-insensitively because Windows environment names are.
+func commandEnv(environ []string) []string {
+	out := make([]string, 0, len(environ))
+	for _, kv := range environ {
+		name, _, _ := strings.Cut(kv, "=")
+		secret := false
+		for _, s := range secretEnvVars {
+			if strings.EqualFold(name, s) {
+				secret = true
+				break
+			}
+		}
+		if !secret {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+// newShellCommand builds the sh -c command used by -x in both modes, with
+// API keys removed from its environment.
+func newShellCommand(command string) *exec.Cmd {
+	cmd := exec.Command("sh", "-c", command) // #nosec G204 -- user-confirmed command is the purpose of -x
+	cmd.Env = commandEnv(os.Environ())
+	return cmd
+}
+
 func executeCommand(command string) {
 	if err := validateCommandForExecution(command); err != nil {
 		color.Red("\nRefusing to execute: %v", err)
@@ -2015,7 +2048,7 @@ func executeCommand(command string) {
 	}
 
 	// Execute the command
-	cmd := exec.Command("sh", "-c", command) // #nosec G204 -- user-confirmed command is the purpose of -x
+	cmd := newShellCommand(command)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Stdin = os.Stdin
@@ -2087,7 +2120,7 @@ type pausingExec struct {
 }
 
 func newPausingExec(command string) *pausingExec {
-	return &pausingExec{cmd: exec.Command("sh", "-c", command)} // #nosec G204 -- user-confirmed command is the purpose of -x
+	return &pausingExec{cmd: newShellCommand(command)}
 }
 
 func (p *pausingExec) SetStdin(r io.Reader)  { p.stdin = r; p.cmd.Stdin = r }
