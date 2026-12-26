@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Upgraded `golang.org/x/text` v0.27.0 → v0.41.0 to fix [GO-2026-5970](https://pkg.go.dev/vuln/GO-2026-5970) (infinite loop on invalid input) and GO-2026-6629. An `anthropic-sdk-go` update after 1.2.0 added this module, so 1.2.0 is not affected.
+- Upgraded `go.opentelemetry.io/otel` v1.33.0 → v1.47.0 to fix [GO-2026-6975](https://pkg.go.dev/vuln/GO-2026-6975). `howtfdoi` does not call the vulnerable code.
+
 ## [1.2.0] - 2026-12-01
 
 Repository restructure: the single `main.go` becomes `cmd/howtfdoi` plus `internal/` packages. No behavior changes.
