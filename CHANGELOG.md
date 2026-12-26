@@ -7,10 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-26
+
+Dependency updates and vulnerability fixes. No behavior changes in `howtfdoi` itself.
+
 ### Security
 
 - Upgraded `golang.org/x/text` v0.27.0 → v0.41.0 to fix [GO-2026-5970](https://pkg.go.dev/vuln/GO-2026-5970) (infinite loop on invalid input) and GO-2026-6629. An `anthropic-sdk-go` update after 1.2.0 added this module, so 1.2.0 is not affected.
 - Upgraded `go.opentelemetry.io/otel` v1.33.0 → v1.47.0 to fix [GO-2026-6975](https://pkg.go.dev/vuln/GO-2026-6975). `howtfdoi` does not call the vulnerable code.
+
+### Dependencies
+
+- Upgraded `github.com/anthropics/anthropic-sdk-go/v2` v2.15.0 → v2.25.0
+- Upgraded `charm.land/bubbletea/v2` v2.1.2 → v2.4.1
+- Upgraded `golang.org/x/term` v0.48.0 → v0.49.0
+- Upgraded `step-security/harden-runner` v2.23.0 → v2.24.1
+- Upgraded `github/codeql-action` v4.39.5 → v4.39.7
 
 ## [1.2.0] - 2026-12-01
 
@@ -438,7 +450,8 @@ Fixes from the v1.0.15 Copilot review ([PR #70][pr70]).
 - Confirmation prompts before command execution
 - API key validation on startup
 
-[Unreleased]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.20...v1.1.0
 [1.0.20]: https://github.com/NeckBeardPrince/howtfdoi/compare/v1.0.19...v1.0.20
